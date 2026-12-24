@@ -43,9 +43,12 @@ export async function GET(
         }
       })
 
-    const mapsQuery = encodeURIComponent(
-      [event.venue, event.address, event.city, event.state, event.country].filter(Boolean).join(', '),
-    )
+    const mapsQuery =
+      typeof event.latitude === 'number' && typeof event.longitude === 'number'
+        ? `${event.latitude},${event.longitude}`
+        : encodeURIComponent(
+            [event.venue, event.address, event.city, event.state, event.country].filter(Boolean).join(', '),
+          )
 
     return {
       slug: event.slug!,
@@ -61,7 +64,9 @@ export async function GET(
       city: event.city,
       state: event.state,
       country: event.country,
-      mapsUrl: `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`,
+      latitude: event.latitude ?? null,
+      longitude: event.longitude ?? null,
+      mapsUrl: event.googleMapsUrl || `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`,
       startAt: event.startAt,
       endAt: event.endAt,
       salesOpenAt: event.salesOpenAt,

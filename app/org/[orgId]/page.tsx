@@ -34,6 +34,7 @@ import { toast } from 'sonner'
 import { PassLogo } from '@/components/layout/pass-logo'
 import { ThemeSwitcher } from '@/components/theme/theme-switcher'
 import { Panel, PanelHeader, StatusPill } from '@/components/dashboard/panel'
+import { CreateEventModal } from '@/components/org/create-event-modal'
 
 function SectionCard({
   title,
@@ -1052,95 +1053,18 @@ export default function OrganisationDashboardPage() {
         </main>
       </div>
 
-      {/* Create Event Modal (Sections A–F inside Organisation Dashboard) */}
+      {/* Improved Create Event Modal (Sections 1–6 inside Organisation Dashboard) */}
       {createEventOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/45 p-4 backdrop-blur-xs">
-          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-6 shadow-xl">
-            <button
-              type="button"
-              onClick={() => setCreateEventOpen(false)}
-              className="absolute right-4 top-4 rounded-lg p-1.5 text-muted-foreground hover:bg-tonal"
-              aria-label="Close modal"
-            >
-              <X className="size-4" />
-            </button>
-            <h2 className="font-display text-xl font-extrabold text-foreground">Create Event</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Automatically linked to <strong>{data.organisation.name}</strong> ({data.organisation.orgCode}). Designated event contacts do not get a separate login account.
-            </p>
-
-            <form onSubmit={handleCreateEvent} className="mt-4 flex flex-col gap-5 text-xs">
-              <section className="grid gap-3 sm:grid-cols-2">
-                <p className="font-display text-xs font-bold uppercase tracking-wider text-brand-ink sm:col-span-2">A. Basic Event Information</p>
-                <input required placeholder="Event Name" value={evForm.name} onChange={(e) => setEvForm({ ...evForm, name: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3 sm:col-span-2" />
-                <select value={evForm.category} onChange={(e) => setEvForm({ ...evForm, category: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3">
-                  {['Business', 'Music', 'Technology', 'Faith', 'Sports', 'Arts & Culture'].map((c) => <option key={c}>{c}</option>)}
-                </select>
-                <select value={evForm.eventType} onChange={(e) => setEvForm({ ...evForm, eventType: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3">
-                  <option>Physical</option><option>Virtual</option><option>Hybrid</option>
-                </select>
-                <textarea placeholder="Event Description" value={evForm.description} onChange={(e) => setEvForm({ ...evForm, description: e.target.value })} className="rounded-lg border border-border bg-tonal p-3 sm:col-span-2" rows={2} />
-                <input placeholder="Event Website / Public Link (optional)" value={evForm.websiteUrl} onChange={(e) => setEvForm({ ...evForm, websiteUrl: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3 sm:col-span-2" />
-              </section>
-
-              <section className="grid gap-3 sm:grid-cols-3">
-                <p className="font-display text-xs font-bold uppercase tracking-wider text-brand-ink sm:col-span-3">B. Date & Time</p>
-                <div><label className="mb-1 block text-[11px] text-subtle">Start Date</label><input required type="date" value={evForm.startDate} onChange={(e) => setEvForm({ ...evForm, startDate: e.target.value })} className="h-9 w-full rounded-lg border border-border bg-tonal px-3" /></div>
-                <div><label className="mb-1 block text-[11px] text-subtle">Start Time</label><input type="time" value={evForm.startTime} onChange={(e) => setEvForm({ ...evForm, startTime: e.target.value })} className="h-9 w-full rounded-lg border border-border bg-tonal px-3" /></div>
-                <div><label className="mb-1 block text-[11px] text-subtle">End Date</label><input type="date" value={evForm.endDate} onChange={(e) => setEvForm({ ...evForm, endDate: e.target.value })} className="h-9 w-full rounded-lg border border-border bg-tonal px-3" /></div>
-                <div><label className="mb-1 block text-[11px] text-subtle">End Time</label><input type="time" value={evForm.endTime} onChange={(e) => setEvForm({ ...evForm, endTime: e.target.value })} className="h-9 w-full rounded-lg border border-border bg-tonal px-3" /></div>
-                <div><label className="mb-1 block text-[11px] text-subtle">Sales Open</label><input type="date" value={evForm.salesOpenAt} onChange={(e) => setEvForm({ ...evForm, salesOpenAt: e.target.value })} className="h-9 w-full rounded-lg border border-border bg-tonal px-3" /></div>
-                <div><label className="mb-1 block text-[11px] text-subtle">Sales Close</label><input type="date" value={evForm.salesCloseAt} onChange={(e) => setEvForm({ ...evForm, salesCloseAt: e.target.value })} className="h-9 w-full rounded-lg border border-border bg-tonal px-3" /></div>
-              </section>
-
-              <section className="grid gap-3 sm:grid-cols-2">
-                <p className="font-display text-xs font-bold uppercase tracking-wider text-brand-ink sm:col-span-2">C. Venue Information</p>
-                <input required placeholder="Venue Name" value={evForm.venue} onChange={(e) => setEvForm({ ...evForm, venue: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <input placeholder="Full Address" value={evForm.address} onChange={(e) => setEvForm({ ...evForm, address: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <input placeholder="City" value={evForm.city} onChange={(e) => setEvForm({ ...evForm, city: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <input placeholder="State" value={evForm.state} onChange={(e) => setEvForm({ ...evForm, state: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-              </section>
-
-              <section className="grid gap-3 sm:grid-cols-3">
-                <p className="font-display text-xs font-bold uppercase tracking-wider text-brand-ink sm:col-span-3">D. Planning & Feasibility</p>
-                <input type="number" placeholder="Expected Attendance" value={evForm.expectedAttendance} onChange={(e) => setEvForm({ ...evForm, expectedAttendance: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <input type="number" placeholder="Estimated Capacity" value={evForm.capacity} onChange={(e) => setEvForm({ ...evForm, capacity: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <select value={evForm.readinessStatus} onChange={(e) => setEvForm({ ...evForm, readinessStatus: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3">
-                  <option>Draft</option><option>In Review</option><option>Feasible</option><option>Conditional</option><option>Ready</option><option>On Hold</option>
-                </select>
-                <input placeholder="Feasibility Assessment & Readiness Notes" value={evForm.feasibilityAssessment} onChange={(e) => setEvForm({ ...evForm, feasibilityAssessment: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3 sm:col-span-3" />
-              </section>
-
-              <section className="grid gap-3 sm:grid-cols-2">
-                <p className="font-display text-xs font-bold uppercase tracking-wider text-brand-ink sm:col-span-2">E. Designated Event Contact (No separate login)</p>
-                <input placeholder="Contact Person Name" value={evForm.contactName} onChange={(e) => setEvForm({ ...evForm, contactName: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <input type="email" placeholder="Contact Email" value={evForm.contactEmail} onChange={(e) => setEvForm({ ...evForm, contactEmail: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <input placeholder="Contact Phone" value={evForm.contactPhone} onChange={(e) => setEvForm({ ...evForm, contactPhone: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <input placeholder="Operational Responsibility" value={evForm.contactResponsibility} onChange={(e) => setEvForm({ ...evForm, contactResponsibility: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-              </section>
-
-              <section className="grid gap-3 sm:grid-cols-3">
-                <p className="font-display text-xs font-bold uppercase tracking-wider text-brand-ink sm:col-span-3">F. Initial Ticketing Configuration</p>
-                <input placeholder="Tier 1 Name" value={evForm.tier1Name} onChange={(e) => setEvForm({ ...evForm, tier1Name: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <input type="number" min="0" placeholder="Price (NGN)" value={evForm.tier1Price} onChange={(e) => setEvForm({ ...evForm, tier1Price: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <input type="number" min="0" placeholder="Quantity" value={evForm.tier1Cap} onChange={(e) => setEvForm({ ...evForm, tier1Cap: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <input placeholder="Tier 2 Name" value={evForm.tier2Name} onChange={(e) => setEvForm({ ...evForm, tier2Name: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <input type="number" min="0" placeholder="Price (NGN)" value={evForm.tier2Price} onChange={(e) => setEvForm({ ...evForm, tier2Price: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-                <input type="number" min="0" placeholder="Quantity" value={evForm.tier2Cap} onChange={(e) => setEvForm({ ...evForm, tier2Cap: e.target.value })} className="h-9 rounded-lg border border-border bg-tonal px-3" />
-              </section>
-
-              <div className="flex justify-end gap-2 border-t border-border pt-4">
-                <button type="button" onClick={() => setCreateEventOpen(false)} className="h-9 rounded-lg border border-border px-4 font-semibold hover:bg-tonal">
-                  Cancel
-                </button>
-                <button type="submit" disabled={creatingEvent} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-lime px-4 font-semibold text-on-lime disabled:opacity-50">
-                  {creatingEvent && <Loader2 className="size-3.5 animate-spin" />}
-                  Create Event
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <CreateEventModal
+          organisation={data.organisation}
+          performedByStaff={performedByStaff}
+          onClose={() => setCreateEventOpen(false)}
+          onCreated={async (eventId) => {
+            setCreateEventOpen(false)
+            setSelectedEventId(eventId)
+            await loadData()
+          }}
+        />
       )}
     </div>
   )

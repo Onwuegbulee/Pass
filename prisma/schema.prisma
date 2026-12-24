@@ -127,6 +127,9 @@ model Event {
   state                   String                 @default("Rivers State")
   country                 String                 @default("Nigeria")
   locationDetails         String?
+  googleMapsUrl           String?
+  latitude                Float?
+  longitude               Float?
   capacity                Int
   expectedAttendance      Int?
   objectives              String?
@@ -231,11 +234,14 @@ model TicketType {
   eventId       String
   event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
   name          String
+  description   String?
   priceNgn      Int      @default(0)
   capacity      Int
   sold          Int      @default(0)
   reserved      Int      @default(0)
+  minPerOrder   Int      @default(1)
   perOrderLimit Int      @default(6)
+  sortOrder     Int      @default(0)
   published     Boolean  @default(true)
   salesOpenAt   DateTime
   salesCloseAt  DateTime

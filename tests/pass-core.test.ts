@@ -10,6 +10,7 @@ import {
 } from '../lib/server/crypto'
 import { checkRateLimit, resetRateLimitsForTest } from '../lib/server/rate-limit'
 import { signTicketQrPayload, verifyTicketQrPayload } from '../lib/server/qr'
+import { isSupportedGoogleMapsUrl, parseGoogleMapsCoordinates } from '../lib/server/maps'
 import { verifyPaystackSignature } from '../lib/server/paystack'
 import {
   generateUniqueEventSlug,
@@ -466,4 +467,21 @@ test('expired reservation release restores inventory without deleting order reco
   assert.equal(db.ticketTypes[0].reserved, 0)
   assert.equal(db.orders[0].status, 'Expired')
   assert.equal(db.orders.length, 1)
+})
+
+test('Google Maps coordinate parser extracts lat/lng from URLs and rejects invalid hosts', () => {
+  const fromAt = parseGoogleMapsCoordinates('https://www.google.com/maps/place/Hotel/@4.8156,7.0498,17z')
+  assert.equal(fromAt?.latitude, 4.8156)
+  assert.equal(fromAt?.longitude, 7.0498)
+
+  const fromPb = parseGoogleMapsCoordinates('https://www.google.com/maps/place/Test!3d6.5244!4d3.3792')
+  assert.equal(fromPb?.latitude, 6.5244)
+  assert.equal(fromPb?.longitude, 3.3792)
+
+  const fromRaw = parseGoogleMapsCoordinates('4.8156, 7.0498')
+  assert.equal(fromRaw?.latitude, 4.8156)
+  assert.equal(fromRaw?.longitude, 7.0498)
+
+  assert.equal(isSupportedGoogleMapsUrl('https://maps.app.goo.gl/abc123'), true)
+  assert.equal(isSupportedGoogleMapsUrl('https://evil.example.com/maps'), false)
 })

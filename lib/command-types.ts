@@ -151,6 +151,9 @@ export interface CommandEvent {
   state: string
   country: string
   locationDetails?: string
+  googleMapsUrl?: string
+  latitude?: number | null
+  longitude?: number | null
   capacity: number
   expectedAttendance?: number
   objectives?: string
@@ -244,11 +247,14 @@ export interface TicketTypeRecord {
   id: string
   eventId: string
   name: string
+  description?: string
   priceNgn: number
   capacity: number
   sold: number
   reserved?: number
+  minPerOrder?: number
   perOrderLimit?: number
+  sortOrder?: number
   published?: boolean
   salesOpenAt: string
   salesCloseAt: string
