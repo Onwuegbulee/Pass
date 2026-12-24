@@ -262,6 +262,10 @@ model Order {
   customerName        String
   customerEmail       String
   customerPhone       String?
+  companyName         String?
+  companyEmail        String?
+  companyPhone        String?
+  companyAddress      String?
   quantity            Int
   ticketTypeName      String
   subtotalNgn         Int
@@ -318,10 +322,11 @@ model Ticket {
   ticketType   TicketType @relation(fields: [ticketTypeId], references: [id])
   orderRef     String
   order        Order      @relation(fields: [orderRef], references: [reference])
-  holderName   String
-  holderEmail  String
-  holderPhone  String?
-  status       String     @default("Issued") // Issued | CheckedIn | Cancelled | Refunded | Revoked
+  holderName       String
+  holderEmail      String
+  holderPhone      String?
+  attendeeProvided Boolean    @default(true)
+  status           String     @default("Issued") // Issued | CheckedIn | Cancelled | Refunded | Revoked
   issuedAt     DateTime   @default(now())
   checkIn      CheckIn?
 

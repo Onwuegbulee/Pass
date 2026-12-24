@@ -485,3 +485,68 @@ test('Google Maps coordinate parser extracts lat/lng from URLs and rejects inval
   assert.equal(isSupportedGoogleMapsUrl('https://maps.app.goo.gl/abc123'), true)
   assert.equal(isSupportedGoogleMapsUrl('https://evil.example.com/maps'), false)
 })
+
+test('corporate bulk purchase of 50 tickets generates 50 unique QR codes and checks in independently', () => {
+  const db = makeFixtureDb()
+  db.ticketTypes.push({
+    id: 'tt-corp',
+    eventId: 'evt-a',
+    name: 'General Admission',
+    priceNgn: 10000,
+    capacity: 100,
+    sold: 0,
+    reserved: 0,
+    perOrderLimit: 50,
+    salesOpenAt: '2026-01-01T00:00:00.000Z',
+    salesCloseAt: '2027-06-01T10:00:00.000Z',
+  })
+
+  const created = createOrderAndReserveInDb(db, {
+    eventId: 'evt-a',
+    ticketTypeId: 'tt-corp',
+    quantity: 50,
+    customerName: 'John Doe',
+    customerEmail: 'john@example.com',
+    customerPhone: '08012345678',
+    companyName: 'ABC Technologies Ltd.',
+    allowBulkUpTo50: true,
+    now: new Date('2026-12-23T12:00:00.000Z'),
+  })
+  assert.equal(created.ok, true)
+  if (!created.ok) return
+  assert.equal(created.order.companyName, 'ABC Technologies Ltd.')
+  assert.equal(created.order.subtotalNgn, 500000)
+
+  const confirmed = confirmPaymentAndIssueInDb(db, {
+    orderRef: created.order.reference,
+    providerRef: 'PSK-BULK-50',
+    amountNgn: created.order.totalNgn,
+    channel: 'card',
+    webhookEventKey: 'wh-bulk-50',
+  })
+  assert.equal(confirmed.ok, true)
+  if (!confirmed.ok) return
+
+  assert.equal(confirmed.issuedTickets.length, 50)
+  const uniqueCodes = new Set(confirmed.issuedTickets.map((t) => t.ticketCode))
+  const uniqueQrs = new Set(confirmed.issuedTickets.map((t) => t.qrPayload))
+  assert.equal(uniqueCodes.size, 50)
+  assert.equal(uniqueQrs.size, 50)
+  assert.equal(confirmed.issuedTickets[0].holderName, '')
+  assert.equal(confirmed.issuedTickets[0].attendeeProvided, false)
+
+  // Checking in Ticket #1 admits only Ticket #1; Tickets #2..#50 remain Issued (Valid)
+  const scan1 = verifyAndCheckInInDb(db, {
+    eventId: 'evt-a',
+    qrOrCode: confirmed.issuedTickets[0].qrPayload,
+    gateName: 'Main Gate',
+    scannedBy: 'Staff A',
+  })
+  assert.equal(scan1.ok, true)
+  const stillValid = (db.tickets ?? []).filter((t) => t.status === 'Issued').length
+  assert.equal(stillValid, 49)
+
+  // Finance counts 1 order & 50 tickets sold
+  assert.equal(db.orders.length, 1)
+  assert.equal(computeEventFinance(db, 'evt-a').grossSalesNgn, 500000)
+})

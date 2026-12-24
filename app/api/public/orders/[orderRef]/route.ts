@@ -59,6 +59,7 @@ export async function GET(
         status: order.status,
         customerName: order.customerName,
         customerEmail: order.customerEmail,
+        companyName: order.companyName ?? null,
         quantity: order.quantity,
         ticketTypeName: order.ticketTypeName,
         subtotalNgn: order.subtotalNgn,

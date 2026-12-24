@@ -21,6 +21,7 @@ interface OrderResponse {
     status: string
     customerName: string
     customerEmail: string
+    companyName?: string | null
     quantity: number
     ticketTypeName: string
     subtotalNgn: number
@@ -177,7 +178,8 @@ export default function OrderConfirmationPage() {
                       : 'Awaiting Payment Verification'}
                 </h1>
                 <p className="mt-1 text-xs text-[#5A606B]">
-                  {data.order.customerName} · {data.order.customerEmail}
+                  {data.order.customerName}
+                  {data.order.companyName ? ` (${data.order.companyName})` : ''} · {data.order.customerEmail}
                 </p>
               </div>
             </div>
@@ -225,7 +227,7 @@ export default function OrderConfirmationPage() {
                     {data.event ? new Date(data.event.startAt).toLocaleString() : ''} · {data.event?.venue}
                   </p>
                   <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-                    <div><span className="text-[#8A8F98]">Holder: </span><strong>{t.holderName}</strong></div>
+                    <div><span className="text-[#8A8F98]">Holder: </span><strong>{t.holderName || 'Attendee details not provided.'}</strong></div>
                     <div><span className="text-[#8A8F98]">Ref: </span><strong className="font-mono">{t.ticketCode}</strong></div>
                   </div>
                 </div>

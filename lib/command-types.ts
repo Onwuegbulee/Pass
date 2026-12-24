@@ -295,6 +295,7 @@ export interface CommandTicket {
   holderName: string
   holderEmail: string
   holderPhone?: string
+  attendeeProvided?: boolean
   status: 'Issued' | 'CheckedIn' | 'Cancelled' | 'Refunded' | 'Revoked'
   issuedAt: string
 }
@@ -344,6 +345,10 @@ export interface CommandOrder {
   customerName: string
   customerEmail: string
   customerPhone?: string
+  companyName?: string
+  companyEmail?: string
+  companyPhone?: string
+  companyAddress?: string
   attendees?: CheckoutAttendeeInput[]
   quantity: number
   ticketTypeName: string

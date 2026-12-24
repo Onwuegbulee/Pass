@@ -1,5 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { getClientMeta, getSessionFromCookies, sanitizeSuperAdmin } from '@/lib/server/auth'
+import {
+  SESSION_COOKIE_NAME,
+  createSession,
+  getClientMeta,
+  getSessionFromCookies,
+  sanitizeSuperAdmin,
+} from '@/lib/server/auth'
 import { hashPassword, verifyPassword } from '@/lib/server/crypto'
 import { addAudit, readDb, writeDb } from '@/lib/server/store'
 
@@ -52,6 +58,7 @@ export async function PATCH(req: NextRequest) {
     }
     admin.passwordHash = hashPassword(next)
     admin.mustChangePassword = false
+    admin.sessionVersion = (admin.sessionVersion ?? 1) + 1
     addAudit(db, {
       actor: admin.fullName,
       actorType: 'SUPER_ADMIN',
@@ -62,12 +69,31 @@ export async function PATCH(req: NextRequest) {
       outcome: 'Success',
     })
     writeDb(db)
-    return NextResponse.json({
+
+    // Re-issue a fresh signed cookie tied to the updated sessionVersion
+    const { rawToken, maxAgeSeconds } = createSession({
+      principalType: 'SUPER_ADMIN',
+      principalId: admin.id,
+      sessionVersion: admin.sessionVersion,
+      rememberMe: active.session.rememberMe,
+      ip,
+      userAgent,
+    })
+
+    const res = NextResponse.json({
       ok: true,
       mustChangePassword: false,
       redirectTo: '/superadmin/dashboard',
       message: 'Password updated successfully.',
     })
+    res.cookies.set(SESSION_COOKIE_NAME, rawToken, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: maxAgeSeconds,
+    })
+    return res
   }
 
   if (body.kind === 'revoke_session') {

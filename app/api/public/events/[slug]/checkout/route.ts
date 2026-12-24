@@ -31,6 +31,10 @@ export async function POST(
   const customerName = String(body?.customerName ?? '').trim()
   const customerEmail = String(body?.customerEmail ?? '').trim().toLowerCase()
   const customerPhone = String(body?.customerPhone ?? '').trim()
+  const companyName = String(body?.companyName ?? '').trim() || undefined
+  const companyEmail = String(body?.companyEmail ?? '').trim().toLowerCase() || undefined
+  const companyPhone = String(body?.companyPhone ?? '').trim() || undefined
+  const companyAddress = String(body?.companyAddress ?? '').trim() || undefined
   const rawAttendees: CheckoutAttendeeInput[] = Array.isArray(body?.attendees) ? body.attendees : []
 
   if (!ticketTypeId || !customerName || !customerEmail.includes('@') || !customerPhone) {
@@ -40,13 +44,21 @@ export async function POST(
     )
   }
 
-  const attendees: CheckoutAttendeeInput[] = Array.from({ length: Math.max(1, quantity) }, (_, i) => {
+  if (!Number.isFinite(quantity) || quantity < 1 || quantity > 50) {
+    return NextResponse.json(
+      { error: 'Quantity must be between 1 and 50 tickets per order.' },
+      { status: 400 },
+    )
+  }
+
+  // Keep optional attendee info strictly as supplied (do NOT duplicate purchaser info onto unassigned tickets)
+  const attendees: CheckoutAttendeeInput[] = Array.from({ length: quantity }, (_, i) => {
     const a = rawAttendees[i]
     return {
       ticketTypeId,
-      fullName: String(a?.fullName ?? (i === 0 ? customerName : `${customerName} (Guest ${i + 1})`)).trim(),
-      email: String(a?.email ?? customerEmail).trim().toLowerCase(),
-      phone: String(a?.phone ?? customerPhone).trim(),
+      fullName: String(a?.fullName ?? '').trim(),
+      email: String(a?.email ?? '').trim().toLowerCase(),
+      phone: String(a?.phone ?? '').trim(),
     }
   })
 
@@ -70,7 +82,12 @@ export async function POST(
         customerName,
         customerEmail,
         customerPhone,
+        companyName,
+        companyEmail,
+        companyPhone,
+        companyAddress,
         attendees,
+        allowBulkUpTo50: true,
       }),
       eventName: event.name,
     }

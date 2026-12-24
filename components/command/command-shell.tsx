@@ -34,6 +34,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -331,10 +332,12 @@ function CommandShellInner({
                 <ChevronDown className="hidden size-3.5 text-muted-foreground sm:block" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel>
-                  <p className="text-xs font-semibold text-foreground">{data?.superAdmin?.fullName}</p>
-                  <p className="text-[11px] font-normal text-muted-foreground">{data?.superAdmin?.email}</p>
-                </DropdownMenuLabel>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>
+                    <p className="text-xs font-semibold text-foreground">{data?.superAdmin?.fullName}</p>
+                    <p className="text-[11px] font-normal text-muted-foreground">{data?.superAdmin?.email}</p>
+                  </DropdownMenuLabel>
+                </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <div className="px-2 py-1.5">
                   <ThemeSwitcher />

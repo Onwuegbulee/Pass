@@ -36,11 +36,14 @@ export function issueTicketsForOrder(
 
   for (let i = 0; i < order.quantity; i++) {
     const attendeeInfo = order.attendees?.[i]
-    const holderName =
-      attendeeInfo?.fullName?.trim() ||
-      (i === 0 ? order.customerName : `${order.customerName} (Guest ${i + 1})`)
-    const holderEmail = attendeeInfo?.email?.trim().toLowerCase() || order.customerEmail
-    const holderPhone = attendeeInfo?.phone?.trim() || order.customerPhone || ''
+    const rawName = attendeeInfo?.fullName?.trim() || ''
+    const rawEmail = attendeeInfo?.email?.trim().toLowerCase() || ''
+    const rawPhone = attendeeInfo?.phone?.trim() || ''
+    // Do NOT duplicate purchaser details across unassigned bulk tickets.
+    const attendeeProvided = Boolean(rawName || rawEmail)
+    const holderName = rawName
+    const holderEmail = rawEmail
+    const holderPhone = rawPhone
 
     const ticketCode = `TKT-${prefix}-${randomUUID().slice(0, 6).toUpperCase()}`
     const qrPayload = signTicketQrPayload(order.eventId, ticketCode)
@@ -55,6 +58,7 @@ export function issueTicketsForOrder(
       holderName,
       holderEmail,
       holderPhone,
+      attendeeProvided,
       status: 'Issued',
       issuedAt: nowIso,
     }
@@ -62,8 +66,8 @@ export function issueTicketsForOrder(
     db.attendees.unshift({
       id: `att-${randomUUID().slice(0, 8)}`,
       eventId: order.eventId,
-      name: ticket.holderName,
-      email: ticket.holderEmail,
+      name: attendeeProvided ? holderName : 'Attendee details not provided.',
+      email: holderEmail,
       phone: holderPhone,
       ticketCode: ticket.ticketCode,
       ticketType: ticket.ticketTypeName,
@@ -86,7 +90,12 @@ export function createOrderAndReserveInDb(
     customerName: string
     customerEmail: string
     customerPhone?: string
+    companyName?: string
+    companyEmail?: string
+    companyPhone?: string
+    companyAddress?: string
     attendees?: CheckoutAttendeeInput[]
+    allowBulkUpTo50?: boolean
     now?: Date
   },
 ):
@@ -112,7 +121,9 @@ export function createOrderAndReserveInDb(
   if (!Number.isFinite(qty) || qty <= 0) {
     return { ok: false, status: 400, error: 'Quantity must be at least 1.' }
   }
-  const perOrderLimit = tier.perOrderLimit ?? 6
+  const perOrderLimit = params.allowBulkUpTo50
+    ? 50
+    : Math.min(50, tier.perOrderLimit ?? 6)
   if (qty > perOrderLimit) {
     return { ok: false, status: 400, error: `Maximum ${perOrderLimit} tickets allowed per order.` }
   }
@@ -151,6 +162,10 @@ export function createOrderAndReserveInDb(
     customerName: params.customerName.trim(),
     customerEmail: params.customerEmail.trim().toLowerCase(),
     customerPhone: params.customerPhone?.trim(),
+    companyName: params.companyName?.trim() || undefined,
+    companyEmail: params.companyEmail?.trim().toLowerCase() || undefined,
+    companyPhone: params.companyPhone?.trim() || undefined,
+    companyAddress: params.companyAddress?.trim() || undefined,
     attendees: params.attendees,
     quantity: qty,
     ticketTypeName: tier.name,

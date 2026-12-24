@@ -77,6 +77,10 @@ export default function PublicEventPage() {
   const [primaryName, setPrimaryName] = useState('')
   const [primaryEmail, setPrimaryEmail] = useState('')
   const [primaryPhone, setPrimaryPhone] = useState('')
+  const [companyName, setCompanyName] = useState('')
+  const [companyEmail, setCompanyEmail] = useState('')
+  const [companyPhone, setCompanyPhone] = useState('')
+  const [companyAddress, setCompanyAddress] = useState('')
   const [attendees, setAttendees] = useState<Array<{ fullName: string; email: string; phone: string }>>([])
   const [submitting, setSubmitting] = useState(false)
   const [checkoutError, setCheckoutError] = useState('')
@@ -114,7 +118,7 @@ export default function PublicEventPage() {
   )
 
   const salesOpen = event?.publicationStatus === 'SALES_OPEN'
-  const maxQty = selectedTier ? Math.min(selectedTier.perOrderLimit, selectedTier.available) : 1
+  const maxQty = selectedTier ? Math.min(50, selectedTier.available) : 1
   const subtotal = selectedTier ? selectedTier.priceNgn * quantity : 0
   const isFree = selectedTier?.priceNgn === 0
   const serviceFee = selectedTier && !isFree ? Math.round(subtotal * ((event?.serviceFeePct ?? 5) / 100)) : 0
@@ -162,10 +166,10 @@ export default function PublicEventPage() {
     setCheckoutError('')
     setSubmitting(true)
     try {
-      const mergedAttendees = attendees.map((a, i) => ({
-        fullName: (a.fullName || (i === 0 ? primaryName : `${primaryName} (Guest ${i + 1})`)).trim(),
-        email: (a.email || primaryEmail).trim(),
-        phone: (a.phone || primaryPhone).trim(),
+      const mergedAttendees = attendees.map((a) => ({
+        fullName: a.fullName.trim(),
+        email: a.email.trim(),
+        phone: a.phone.trim(),
       }))
 
       const res = await fetch(`/api/public/events/${encodeURIComponent(slug)}/checkout`, {
@@ -177,6 +181,10 @@ export default function PublicEventPage() {
           customerName: primaryName.trim(),
           customerEmail: primaryEmail.trim(),
           customerPhone: primaryPhone.trim(),
+          companyName: companyName.trim() || undefined,
+          companyEmail: companyEmail.trim() || undefined,
+          companyPhone: companyPhone.trim() || undefined,
+          companyAddress: companyAddress.trim() || undefined,
           attendees: mergedAttendees,
         }),
       })
@@ -481,37 +489,23 @@ export default function PublicEventPage() {
                   </div>
                 </div>
 
+                <div className="rounded-xl border border-[#DEDCD5] bg-white p-3.5">
+                  <p className="mb-1 font-bold">Company / Organisation Details (Optional)</p>
+                  <p className="mb-2 text-[11px] text-[#5A606B]">For group or corporate purchases (up to 50 tickets per order).</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <input placeholder="Company / Organisation Name" value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="h-8 rounded-lg border border-[#DEDCD5] px-2.5 sm:col-span-2" />
+                    <input type="email" placeholder="Company Email" value={companyEmail} onChange={(e) => setCompanyEmail(e.target.value)} className="h-8 rounded-lg border border-[#DEDCD5] px-2.5" />
+                    <input type="tel" placeholder="Company Phone" value={companyPhone} onChange={(e) => setCompanyPhone(e.target.value)} className="h-8 rounded-lg border border-[#DEDCD5] px-2.5" />
+                    <input placeholder="Company Address" value={companyAddress} onChange={(e) => setCompanyAddress(e.target.value)} className="h-8 rounded-lg border border-[#DEDCD5] px-2.5 sm:col-span-2" />
+                  </div>
+                </div>
+
                 {quantity > 1 && (
-                  <div className="flex flex-col gap-2">
-                    <p className="font-bold">Additional Ticket Holders</p>
-                    {attendees.slice(1).map((a, idx) => (
-                      <div key={idx} className="grid gap-2 rounded-xl border border-[#DEDCD5] p-3">
-                        <p className="text-[11px] font-semibold text-[#5A606B]">Ticket #{idx + 2}</p>
-                        <input
-                          required
-                          placeholder="Full Name"
-                          value={a.fullName}
-                          onChange={(e) => {
-                            const next = [...attendees]
-                            next[idx + 1] = { ...next[idx + 1], fullName: e.target.value }
-                            setAttendees(next)
-                          }}
-                          className="h-8 rounded-lg border border-[#DEDCD5] px-2.5"
-                        />
-                        <input
-                          required
-                          type="email"
-                          placeholder="Email Address"
-                          value={a.email}
-                          onChange={(e) => {
-                            const next = [...attendees]
-                            next[idx + 1] = { ...next[idx + 1], email: e.target.value }
-                            setAttendees(next)
-                          }}
-                          className="h-8 rounded-lg border border-[#DEDCD5] px-2.5"
-                        />
-                      </div>
-                    ))}
+                  <div className="rounded-xl border border-[#DEDCD5] bg-[#F6F4EE]/40 p-3.5">
+                    <p className="font-bold">Attendee Details (Optional)</p>
+                    <p className="mt-0.5 text-[11px] text-[#5A606B]">
+                      All {quantity} tickets will receive unique QR codes and remain valid even if you leave attendee names blank and assign them later.
+                    </p>
                   </div>
                 )}
 
