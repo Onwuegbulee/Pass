@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
-import { AppShell } from '@/components/layout/app-shell'
-import { SettingsModule } from '@/components/modules/settings-module'
+import { CommandShell } from '@/components/command/command-shell'
+import { CommandSettings } from '@/components/command/command-settings'
 
-export const metadata: Metadata = { title: 'Settings · PASS Operations' }
+export const metadata: Metadata = { title: 'Settings · PASS Command' }
 
 export default function SettingsPage() {
   return (
-    <AppShell pageId="settings">
-      <SettingsModule />
-    </AppShell>
+    <CommandShell title="Settings">
+      <CommandSettings />
+    </CommandShell>
   )
 }

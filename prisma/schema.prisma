@@ -1,0 +1,480 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model SuperAdminUser {
+  id                 String    @id @default(cuid())
+  username           String    @unique
+  email              String    @unique
+  fullName           String
+  role               String    @default("Platform Owner")
+  permissions        String[]  @default(["SUPER_ADMIN"])
+  mustChangePassword Boolean   @default(true)
+  passwordHash       String
+  twoFactorEnabled   Boolean   @default(false)
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+model Session {
+  id             String    @id @default(cuid())
+  tokenHash      String    @unique
+  principalType  String // SUPER_ADMIN | ORGANISATION_ACCOUNT | EVENT_ACCOUNT
+  principalId    String
+  organisationId String?
+  eventId        String?
+  rememberMe     Boolean   @default(false)
+  ip             String
+  userAgent      String
+  createdAt      DateTime  @default(now())
+  lastActiveAt   DateTime  @default(now())
+  expiresAt      DateTime
+  revokedAt      DateTime?
+
+  @@index([principalType, principalId])
+  @@index([organisationId])
+  @@index([eventId])
+}
+
+model Organisation {
+  id          String               @id @default(cuid())
+  orgCode     String               @unique
+  name        String
+  contactName String
+  email       String
+  phone       String
+  settings    Json
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  account     OrganisationAccount?
+  events      Event[]
+}
+
+model OrganisationAccount {
+  id                  String       @id @default(cuid())
+  accountCode         String       @unique
+  organisationId      String       @unique
+  organisation        Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  username            String       @unique
+  status              String       @default("Active") // Active | Suspended | Disabled
+  passwordHash        String?
+  failedLoginAttempts Int          @default(0)
+  lastLoginAt         DateTime?
+  createdAt           DateTime     @default(now())
+}
+
+model EventContact {
+  id             String @id @default(cuid())
+  eventId        String @unique
+  event          Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name           String
+  email          String
+  phone          String @default("")
+  responsibility String @default("")
+}
+
+model PasswordResetToken {
+  id            String    @id @default(cuid())
+  tokenHash     String    @unique
+  principalType String
+  principalId   String
+  email         String
+  createdAt     DateTime  @default(now())
+  expiresAt     DateTime
+  usedAt        DateTime?
+}
+
+model ClientRecord {
+  id          String   @id @default(cuid())
+  name        String
+  contactName String
+  email       String   @unique
+  phone       String   @default("")
+  notes       String   @default("")
+  createdAt   DateTime @default(now())
+  events      Event[]
+}
+
+model Event {
+  id                      String                 @id @default(cuid())
+  eventCode               String                 @unique
+  slug                    String?                @unique
+  publicationStatus       String                 @default("DRAFT")
+  publishedAt             DateTime?
+  organisationId          String?
+  organisation            Organisation?          @relation(fields: [organisationId], references: [id])
+  clientId                String
+  client                  ClientRecord           @relation(fields: [clientId], references: [id])
+  name                    String
+  description             String                 @default("")
+  category                String                 @default("Business")
+  poster                  String                 @default("/events/business-summit.png")
+  websiteUrl              String?
+  eventType               String                 @default("Physical")
+  visibility              String                 @default("Public")
+  featuredOnHomepage      Boolean                @default(false)
+  hiddenFromPublic        Boolean                @default(false)
+  venue                   String
+  address                 String                 @default("")
+  city                    String                 @default("Port Harcourt")
+  state                   String                 @default("Rivers State")
+  country                 String                 @default("Nigeria")
+  locationDetails         String?
+  capacity                Int
+  expectedAttendance      Int?
+  objectives              String?
+  requirements            String?
+  operationalRequirements String?
+  feasibilityAssessment   String?
+  readinessStatus         String?                @default("Draft")
+  startAt                 DateTime
+  endAt                   DateTime
+  salesOpenAt             DateTime
+  salesCloseAt            DateTime
+  timezone                String                 @default("Africa/Lagos")
+  status                  String                 @default("Created")
+  operationsContactName   String
+  operationsContactEmail  String
+  operationsContactPhone  String                 @default("")
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt
+
+  designatedContact       EventContact?
+  account                 EventAccount?
+  workspace              EventWorkspace?
+  invitations            EventInvitation[]
+  monitoringTokens       EventMonitoringToken[]
+  ticketTypes            TicketType[]
+  tickets                Ticket[]
+  orders                 Order[]
+  payments               Payment[]
+  refunds                Refund[]
+  attendees              Attendee[]
+  gates                  Gate[]
+  checkIns               CheckIn[]
+  disputes               Dispute[]
+  settlements            Settlement[]
+  auditLogs              AuditLog[]
+}
+
+model EventAccount {
+  id                     String    @id @default(cuid())
+  accountCode            String    @unique
+  eventId                String    @unique
+  event                  Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  loginIdentifier        String    @unique
+  designatedContactName  String
+  designatedContactEmail String
+  designatedContactPhone String    @default("")
+  status                 String    @default("Invitation Pending")
+  passwordHash           String?
+  failedLoginAttempts    Int       @default(0)
+  lastLoginAt            DateTime?
+  activatedAt            DateTime?
+  createdAt              DateTime  @default(now())
+
+  workspace              EventWorkspace?
+  invitations            EventInvitation[]
+}
+
+model EventWorkspace {
+  id                   String       @id @default(cuid())
+  eventId              String       @unique
+  event                Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  accountId            String       @unique
+  account              EventAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  status               String       @default("Setup")
+  ticketingProgressPct Int          @default(25)
+  setupChecklist       Json
+  lastActivityAt       DateTime     @default(now())
+  createdAt            DateTime     @default(now())
+}
+
+model EventInvitation {
+  id          String       @id @default(cuid())
+  eventId     String
+  event       Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  accountId   String
+  account     EventAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  tokenHash   String       @unique
+  sentToEmail String
+  createdAt   DateTime     @default(now())
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+}
+
+model EventMonitoringToken {
+  id           String    @id @default(cuid())
+  eventId      String
+  event        Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  title        String
+  tokenHash    String    @unique
+  passwordHash String?
+  visibility   Json
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdBy    String
+  viewCount    Int       @default(0)
+  createdAt    DateTime  @default(now())
+}
+
+model TicketType {
+  id            String   @id @default(cuid())
+  eventId       String
+  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name          String
+  priceNgn      Int      @default(0)
+  capacity      Int
+  sold          Int      @default(0)
+  reserved      Int      @default(0)
+  perOrderLimit Int      @default(6)
+  published     Boolean  @default(true)
+  salesOpenAt   DateTime
+  salesCloseAt  DateTime
+  createdAt     DateTime @default(now())
+  tickets       Ticket[]
+}
+
+model Order {
+  id                  String    @id @default(cuid())
+  reference           String    @unique
+  eventId             String
+  event               Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  organisationId      String?
+  customerName        String
+  customerEmail       String
+  customerPhone       String?
+  quantity            Int
+  ticketTypeName      String
+  subtotalNgn         Int
+  serviceFeeNgn       Int
+  gatewayFeeNgn       Int
+  totalNgn            Int
+  status              String    @default("Pending")
+  expiresAt           DateTime?
+  emailDeliveryStatus String?
+  emailDeliveryReason String?
+  createdAt           DateTime  @default(now())
+  payments       Payment[]
+  tickets        Ticket[]
+  refunds        Refund[]
+
+  @@index([eventId])
+}
+
+model Payment {
+  id             String   @id @default(cuid())
+  transactionRef String   @unique
+  orderRef       String
+  order          Order    @relation(fields: [orderRef], references: [reference])
+  eventId        String
+  event          Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  customerName   String
+  amountNgn      Int
+  provider       String   @default("Paystack")
+  method         String   @default("Card")
+  status         String   @default("Pending")
+  providerRef    String   @unique
+  webhookStatus  String   @default("Pending")
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+
+  @@index([eventId])
+}
+
+model WebhookEvent {
+  id          String   @id @default(cuid())
+  provider    String
+  eventKey    String   @unique
+  payload     Json
+  processedAt DateTime @default(now())
+}
+
+model Ticket {
+  id           String     @id @default(cuid())
+  ticketCode   String     @unique
+  qrPayload    String     @unique
+  eventId      String
+  event        Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ticketTypeId String
+  ticketType   TicketType @relation(fields: [ticketTypeId], references: [id])
+  orderRef     String
+  order        Order      @relation(fields: [orderRef], references: [reference])
+  holderName   String
+  holderEmail  String
+  holderPhone  String?
+  status       String     @default("Issued") // Issued | CheckedIn | Cancelled | Refunded | Revoked
+  issuedAt     DateTime   @default(now())
+  checkIn      CheckIn?
+
+  @@index([eventId])
+}
+
+model Attendee {
+  id          String    @id @default(cuid())
+  eventId     String
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name        String
+  email       String
+  phone       String    @default("")
+  ticketCode  String    @unique
+  ticketType  String
+  checkedIn   Boolean   @default(false)
+  checkedInAt DateTime?
+  gateName    String?
+
+  @@index([eventId])
+}
+
+model Gate {
+  id        String    @id @default(cuid())
+  eventId   String
+  event     Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  location  String    @default("")
+  active    Boolean   @default(true)
+  checkIns  CheckIn[]
+  createdAt DateTime  @default(now())
+
+  @@unique([eventId, name])
+}
+
+model CheckIn {
+  id         String   @id @default(cuid())
+  eventId    String
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ticketId   String   @unique
+  ticket     Ticket   @relation(fields: [ticketId], references: [id])
+  gateId     String?
+  gate       Gate?    @relation(fields: [gateId], references: [id])
+  gateName   String
+  scannedBy  String
+  checkedAt  DateTime @default(now())
+
+  @@index([eventId])
+}
+
+model Refund {
+  id           String   @id @default(cuid())
+  reference    String   @unique
+  orderRef     String
+  order        Order    @relation(fields: [orderRef], references: [reference])
+  eventId      String
+  event        Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  customerName String
+  amountNgn    Int
+  reason       String
+  status       String   @default("Pending Review")
+  createdAt    DateTime @default(now())
+
+  @@index([eventId])
+}
+
+model Settlement {
+  id                 String   @id @default(cuid())
+  reference          String   @unique
+  eventId            String
+  event              Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  grossSalesNgn      Int
+  serviceFeeNgn      Int
+  gatewayFeeNgn      Int
+  refundsNgn         Int
+  netPayableNgn      Int
+  status             String   @default("Review")
+  externalPaymentRef String?
+  proofOfPaymentFile String?
+  periodLabel        String
+  history            Json
+  updatedAt          DateTime @updatedAt
+  createdAt          DateTime @default(now())
+
+  @@index([eventId])
+}
+
+model Enquiry {
+  id                  String   @id @default(cuid())
+  reference           String   @unique
+  clientName          String
+  organisation        String
+  email               String
+  phone               String   @default("")
+  proposedEvent       String
+  eventDate           String
+  eventLocation       String
+  estimatedAttendance Int
+  category            String
+  requirements        String   @default("")
+  internalNotes       String[]
+  status              String   @default("New")
+  convertedEventId    String?
+  history             Json
+  createdAt           DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  href      String?
+  createdAt DateTime @default(now())
+}
+
+model Dispute {
+  id                  String   @id @default(cuid())
+  reference           String   @unique
+  eventId             String
+  event               Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  orderRef            String?
+  customerName        String
+  customerEmail       String
+  subject             String
+  description         String
+  evidenceNotes       String[]
+  status              String   @default("Open")
+  resolution          String?
+  associatedRefundRef String?
+  handledByStaff      String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([eventId])
+}
+
+model AuditLog {
+  id               String   @id @default(cuid())
+  reference        String   @unique
+  actor            String
+  actorType        String
+  performedByStaff String?
+  action           String
+  resource    String
+  eventId     String?
+  event       Event?   @relation(fields: [eventId], references: [id])
+  beforeValue String?
+  afterValue  String?
+  ip          String
+  userAgent   String
+  outcome     String
+  timestamp   DateTime @default(now())
+
+  @@index([eventId])
+}
+
+model PlatformSettings {
+  id            String   @id @default("singleton")
+  general       Json
+  businessRules Json
+  notifications Json
+  integrations  Json
+  security      Json
+  updatedAt     DateTime @updatedAt
+}

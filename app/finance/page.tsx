@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
-import { AppShell } from '@/components/layout/app-shell'
-import { FinanceModule } from '@/components/modules/finance-module'
+import { CommandShell } from '@/components/command/command-shell'
+import { CommandFinance } from '@/components/command/command-finance'
 
-export const metadata: Metadata = { title: 'Finance · PASS Operations' }
+export const metadata: Metadata = { title: 'Finance · PASS Command' }
 
 export default function FinancePage() {
   return (
-    <AppShell pageId="finance">
-      <FinanceModule />
-    </AppShell>
+    <CommandShell title="Finance">
+      <CommandFinance />
+    </CommandShell>
   )
 }

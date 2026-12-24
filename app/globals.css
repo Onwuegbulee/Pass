@@ -86,7 +86,7 @@
   --primary-foreground: #14171c;
   /* Lime as a graphic stroke / readable text on light surfaces */
   --brand: #7a9e12;
-  --brand-ink: #4f6a05;
+  --brand-ink: #4d6300;
 
   --secondary: #f0efe9;
   --secondary-foreground: #191c21;
@@ -117,8 +117,8 @@
   --shadow-pop: 0 12px 40px -12px rgb(25 28 33 / 0.22);
 
   --radius: 0.625rem;
-  --sidebar: #fbfaf6;
-  --sidebar-foreground: #191c21;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #14171c;
   --sidebar-primary: #c8f53c;
   --sidebar-primary-foreground: #14171c;
   --sidebar-accent: #f0efe9;

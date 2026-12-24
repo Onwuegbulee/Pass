@@ -18,7 +18,13 @@ export function PassMark({ className }: { className?: string }) {
   )
 }
 
-export function PassLogo({ collapsed = false }: { collapsed?: boolean }) {
+export function PassLogo({
+  collapsed = false,
+  subtitle = 'Command',
+}: {
+  collapsed?: boolean
+  subtitle?: string
+}) {
   return (
     <div className="flex items-center gap-3">
       <PassMark />
@@ -28,11 +34,11 @@ export function PassLogo({ collapsed = false }: { collapsed?: boolean }) {
             PASS
           </span>
           <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-            Operations
+            {subtitle}
           </span>
         </div>
       )}
-      <span className="sr-only">PASS Operations</span>
+      <span className="sr-only">PASS {subtitle}</span>
     </div>
   )
 }

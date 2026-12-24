@@ -1,10 +1,13 @@
-import { AppShell } from '@/components/layout/app-shell'
-import { Overview } from '@/components/dashboard/overview'
+import type { Metadata } from 'next'
+import { CommandShell } from '@/components/command/command-shell'
+import { CommandOverview } from '@/components/command/command-overview'
 
-export default function Page() {
+export const metadata: Metadata = { title: 'Overview · PASS Command' }
+
+export default function CommandOverviewPage() {
   return (
-    <AppShell>
-      <Overview />
-    </AppShell>
+    <CommandShell title="Overview">
+      <CommandOverview />
+    </CommandShell>
   )
 }
