@@ -39,6 +39,17 @@ export async function POST(req: NextRequest) {
     const nowIso = new Date().toISOString()
 
     if (portal === 'command') {
+      if (db.superAdminUsers.length === 0) {
+        console.error('[PASS auth] No Super Admin provisioned. Check PASS_SUPER_ADMIN_EMAIL and PASS_SUPER_ADMIN_PASSWORD.')
+        return NextResponse.json(
+          {
+            error:
+              'Super Admin account is not provisioned in this environment. Set PASS_SUPER_ADMIN_EMAIL and PASS_SUPER_ADMIN_PASSWORD in Vercel Environment Variables and redeploy.',
+          },
+          { status: 503 },
+        )
+      }
+
       const admin = db.superAdminUsers.find(
         (u) => u.email.toLowerCase() === identifier || u.username.toLowerCase() === identifier,
       )
@@ -280,7 +291,10 @@ export async function POST(req: NextRequest) {
       maxAge: maxAgeSeconds,
     })
     return res
-  } catch {
+  } catch (err) {
+    const errName = err instanceof Error ? err.name : 'UnknownError'
+    const errCode = (err as NodeJS.ErrnoException)?.code ?? 'NO_CODE'
+    console.error('[PASS auth] Login handler error', { errName, errCode })
     return NextResponse.json({ error: 'Authentication service error.' }, { status: 500 })
   }
 }

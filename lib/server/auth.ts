@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers'
 import type { NextRequest } from 'next/server'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import type {
   EventAccount,
   OrganisationAccount,
@@ -8,10 +8,56 @@ import type {
   SessionRecord,
   SuperAdminUser,
 } from '@/lib/command-types'
-import { generateOpaqueToken, hashToken } from './crypto'
+import { hashToken } from './crypto'
 import { readDb, writeDb } from './store'
 
 export const SESSION_COOKIE_NAME = 'pass_session'
+
+function getSessionSecret(): string {
+  return (
+    process.env.PASS_SESSION_SECRET ||
+    process.env.PASS_SUPER_ADMIN_PASSWORD ||
+    'pass-dev-session-secret-configure-PASS_SESSION_SECRET'
+  )
+}
+
+interface SignedSessionPayload {
+  sid: string
+  pt: PrincipalType
+  pid: string
+  oid?: string
+  eid?: string
+  iat: number
+  exp: number
+  rm: boolean
+}
+
+function signSessionPayload(payload: SignedSessionPayload): string {
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
+  const sig = createHmac('sha256', getSessionSecret()).update(encoded).digest('base64url')
+  return `PSS1.${encoded}.${sig}`
+}
+
+function verifySignedSessionToken(rawToken: string): SignedSessionPayload | null {
+  const parts = rawToken.split('.')
+  if (parts.length !== 3 || parts[0] !== 'PSS1') return null
+  const [, encoded, providedSig] = parts
+  if (!encoded || !providedSig) return null
+
+  const expectedSig = createHmac('sha256', getSessionSecret()).update(encoded).digest('base64url')
+  const a = Buffer.from(providedSig, 'utf8')
+  const b = Buffer.from(expectedSig, 'utf8')
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null
+
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SignedSessionPayload
+    if (!parsed?.sid || !parsed?.pt || !parsed?.pid || !parsed?.exp) return null
+    if (parsed.exp <= Date.now()) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
 
 export interface ActiveAuth {
   session: SessionRecord
@@ -38,16 +84,27 @@ export function createSession(params: {
   userAgent: string
 }) {
   const db = readDb()
-  const rawToken = generateOpaqueToken(32)
   const hours = params.rememberMe
     ? db.platformSettings.security.rememberMeDays * 24
     : db.platformSettings.security.sessionExpiryHours
 
   const now = new Date()
   const expires = new Date(now.getTime() + hours * 60 * 60 * 1000)
+  const sessionId = `ses-${randomUUID()}`
+
+  const rawToken = signSessionPayload({
+    sid: sessionId,
+    pt: params.principalType,
+    pid: params.principalId,
+    oid: params.organisationId,
+    eid: params.eventId,
+    iat: now.getTime(),
+    exp: expires.getTime(),
+    rm: params.rememberMe,
+  })
 
   const record: SessionRecord = {
-    id: `ses-${randomUUID()}`,
+    id: sessionId,
     tokenHash: hashToken(rawToken),
     principalType: params.principalType,
     principalId: params.principalId,
@@ -71,26 +128,59 @@ export async function getActiveAuthFromToken(rawToken: string | undefined): Prom
   if (!rawToken) return null
   const db = readDb()
   const tokenHash = hashToken(rawToken)
-  const session = db.sessions.find((s) => s.tokenHash === tokenHash)
-  if (!session) return null
-  if (session.revokedAt) return null
-  if (new Date(session.expiresAt).getTime() <= Date.now()) return null
+  const storedSession = db.sessions.find((s) => s.tokenHash === tokenHash)
 
-  if (session.principalType === 'SUPER_ADMIN') {
-    const superAdmin = db.superAdminUsers.find((u) => u.id === session.principalId)
+  // If the session record exists locally and has been revoked/expired, reject immediately.
+  if (storedSession) {
+    if (storedSession.revokedAt) return null
+    if (new Date(storedSession.expiresAt).getTime() <= Date.now()) return null
+  }
+
+  // Prefer signed stateless token verification so sessions stay valid across Vercel serverless instances.
+  const signed = verifySignedSessionToken(rawToken)
+  const effectiveSession: SessionRecord | null =
+    storedSession ??
+    (signed
+      ? {
+          id: signed.sid,
+          tokenHash,
+          principalType: signed.pt,
+          principalId: signed.pid,
+          organisationId: signed.oid,
+          eventId: signed.eid,
+          createdAt: new Date(signed.iat).toISOString(),
+          expiresAt: new Date(signed.exp).toISOString(),
+          lastActiveAt: new Date().toISOString(),
+          ip: 'serverless',
+          userAgent: 'Verified Signed Session',
+          rememberMe: signed.rm,
+          revokedAt: null,
+        }
+      : null)
+
+  if (!effectiveSession) return null
+
+  if (effectiveSession.principalType === 'SUPER_ADMIN') {
+    const superAdmin = db.superAdminUsers.find((u) => u.id === effectiveSession.principalId)
     if (!superAdmin) return null
-    return { session, principalType: 'SUPER_ADMIN', superAdmin }
+    return { session: effectiveSession, principalType: 'SUPER_ADMIN', superAdmin }
   }
 
-  if (session.principalType === 'ORGANISATION_ACCOUNT') {
-    const organisationAccount = (db.organisationAccounts ?? []).find((a) => a.id === session.principalId)
+  if (effectiveSession.principalType === 'ORGANISATION_ACCOUNT') {
+    const organisationAccount = (db.organisationAccounts ?? []).find(
+      (a) => a.id === effectiveSession.principalId,
+    )
     if (!organisationAccount || organisationAccount.status !== 'Active') return null
-    return { session, principalType: 'ORGANISATION_ACCOUNT', organisationAccount }
+    return {
+      session: effectiveSession,
+      principalType: 'ORGANISATION_ACCOUNT',
+      organisationAccount,
+    }
   }
 
-  const eventAccount = db.eventAccounts.find((a) => a.id === session.principalId)
+  const eventAccount = db.eventAccounts.find((a) => a.id === effectiveSession.principalId)
   if (!eventAccount || eventAccount.status !== 'Active') return null
-  return { session, principalType: 'EVENT_ACCOUNT', eventAccount }
+  return { session: effectiveSession, principalType: 'EVENT_ACCOUNT', eventAccount }
 }
 
 export async function getSessionFromCookies(): Promise<ActiveAuth | null> {

@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type {
@@ -10,8 +11,44 @@ import type {
 import { generateOrganisationCode, generateOrganisationUsername, hashPassword } from './crypto'
 import { generateUniqueEventSlug } from './publishing'
 
-const DATA_DIR = join(process.cwd(), '.data')
-const STORE_PATH = join(DATA_DIR, 'pass-command-store.json')
+function resolveStoreLocation(): { dataDir: string; storePath: string } {
+  if (process.env.PASS_DATA_DIR) {
+    const dir = process.env.PASS_DATA_DIR
+    return { dataDir: dir, storePath: join(dir, 'pass-command-store.json') }
+  }
+  // On Vercel / AWS Lambda serverless runtimes, process.cwd() (/var/task) is read-only.
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    const dir = join(tmpdir(), 'pass-data')
+    return { dataDir: dir, storePath: join(dir, 'pass-command-store.json') }
+  }
+  const dir = join(process.cwd(), '.data')
+  return { dataDir: dir, storePath: join(dir, 'pass-command-store.json') }
+}
+
+const { dataDir: DATA_DIR, storePath: STORE_PATH } = resolveStoreLocation()
+const GLOBAL_STORE_KEY = '__PASS_IN_MEMORY_DB__'
+
+function getMemoryDb(): PassCommandDatabase | null {
+  return (globalThis as Record<string, unknown>)[GLOBAL_STORE_KEY] as PassCommandDatabase | null ?? null
+}
+
+function setMemoryDb(db: PassCommandDatabase): void {
+  ;(globalThis as Record<string, unknown>)[GLOBAL_STORE_KEY] = db
+}
+
+function safeWriteFile(db: PassCommandDatabase): void {
+  setMemoryDb(db)
+  try {
+    if (!existsSync(DATA_DIR)) {
+      mkdirSync(DATA_DIR, { recursive: true })
+    }
+    writeFileSync(STORE_PATH, JSON.stringify(db, null, 2), 'utf8')
+  } catch (err) {
+    // Log error code only — never dump DB contents or secrets.
+    const code = (err as NodeJS.ErrnoException)?.code ?? 'WRITE_ERROR'
+    console.warn(`[PASS store] Persistent file write skipped (${code}); using in-memory store for this instance. Configure DATABASE_URL for durable multi-instance persistence.`)
+  }
+}
 
 function seedDatabase(): PassCommandDatabase {
   const now = new Date().toISOString()
@@ -746,34 +783,37 @@ function ensureOrganisationsMigrated(db: PassCommandDatabase): boolean {
 }
 
 export function readDb(): PassCommandDatabase {
-  if (!existsSync(DATA_DIR)) {
-    mkdirSync(DATA_DIR, { recursive: true })
-  }
-  if (!existsSync(STORE_PATH)) {
-    const initial = seedDatabase()
-    ensureOrganisationsMigrated(initial)
-    writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf8')
-    return initial
-  }
+  const cached = getMemoryDb()
   try {
-    const parsed = JSON.parse(readFileSync(STORE_PATH, 'utf8')) as PassCommandDatabase
-    if (ensureOrganisationsMigrated(parsed)) {
-      writeFileSync(STORE_PATH, JSON.stringify(parsed, null, 2), 'utf8')
+    if (existsSync(STORE_PATH)) {
+      const parsed = JSON.parse(readFileSync(STORE_PATH, 'utf8')) as PassCommandDatabase
+      if (ensureOrganisationsMigrated(parsed)) {
+        safeWriteFile(parsed)
+      } else {
+        setMemoryDb(parsed)
+      }
+      return parsed
     }
-    return parsed
-  } catch {
-    const initial = seedDatabase()
-    ensureOrganisationsMigrated(initial)
-    writeFileSync(STORE_PATH, JSON.stringify(initial, null, 2), 'utf8')
-    return initial
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code ?? 'READ_ERROR'
+    console.warn(`[PASS store] Failed reading store file (${code}); falling back to memory/seed.`)
   }
+
+  if (cached) {
+    if (ensureOrganisationsMigrated(cached)) {
+      safeWriteFile(cached)
+    }
+    return cached
+  }
+
+  const initial = seedDatabase()
+  ensureOrganisationsMigrated(initial)
+  safeWriteFile(initial)
+  return initial
 }
 
 export function writeDb(db: PassCommandDatabase): void {
-  if (!existsSync(DATA_DIR)) {
-    mkdirSync(DATA_DIR, { recursive: true })
-  }
-  writeFileSync(STORE_PATH, JSON.stringify(db, null, 2), 'utf8')
+  safeWriteFile(db)
 }
 
 let txQueue: Promise<unknown> = Promise.resolve()
