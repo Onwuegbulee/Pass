@@ -40,6 +40,8 @@ export interface SuperAdminUser {
   mustChangePassword: boolean
   passwordHash: string
   twoFactorEnabled: boolean
+  sessionVersion?: number
+  active?: boolean
   lastLoginAt: string | null
   createdAt: string
   loginHistory: { at: string; ip: string; userAgent: string; outcome: 'Success' | 'Failed' }[]
@@ -103,6 +105,7 @@ export interface OrganisationAccount {
   username: string
   status: OrganisationAccountStatus
   passwordHash: string | null
+  sessionVersion?: number
   failedLoginAttempts: number
   lastLoginAt: string | null
   createdAt: string
@@ -186,6 +189,7 @@ export interface EventAccount {
   designatedContactPhone: string
   status: EventAccountStatus
   passwordHash: string | null
+  sessionVersion?: number
   failedLoginAttempts: number
   lastLoginAt: string | null
   createdAt: string

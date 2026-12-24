@@ -103,6 +103,7 @@ export async function PATCH(
       const temporaryPassword = generateTemporaryPassword()
       acc.passwordHash = hashPassword(temporaryPassword)
       acc.failedLoginAttempts = 0
+      acc.sessionVersion = (acc.sessionVersion ?? 1) + 1
 
       // Revoke existing sessions for this organisation account inside the same flow
       const nowIso = new Date().toISOString()
@@ -155,6 +156,7 @@ export async function PATCH(
       const before = acc.status
       acc.status = targetStatus
       if (targetStatus === 'Suspended') {
+        acc.sessionVersion = (acc.sessionVersion ?? 1) + 1
         const nowIso = new Date().toISOString()
         for (const s of db.sessions) {
           if (s.principalType === 'ORGANISATION_ACCOUNT' && s.organisationId === id && !s.revokedAt) {

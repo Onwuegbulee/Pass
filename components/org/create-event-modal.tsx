@@ -18,18 +18,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Organisation } from '@/lib/command-types'
-
-const SUGGESTED_CATEGORIES = [
-  'Regular',
-  'VIP',
-  'VVIP',
-  'Early Bird',
-  'Premium',
-  'Student',
-  'Corporate',
-  'Table for 5',
-  'Table for 10',
-]
+import { BannerUpload } from './banner-upload'
 
 interface DraftTicketCategory {
   id: string
@@ -103,6 +92,7 @@ export function CreateEventModal({
   const [category, setCategory] = useState('Business')
   const [eventType, setEventType] = useState<'Physical' | 'Virtual' | 'Hybrid'>('Physical')
   const [description, setDescription] = useState('')
+  const [poster, setPoster] = useState('')
   const [websiteUrl, setWebsiteUrl] = useState('')
 
   // 2. Event Dates & Times (explicitly separated from Ticket Sales Period)
@@ -296,6 +286,7 @@ export function CreateEventModal({
           category,
           eventType,
           description: description.trim(),
+          poster: poster || '/events/business-summit.png',
           websiteUrl: websiteUrl.trim(),
           eventStartDate,
           eventStartTime,
@@ -392,6 +383,13 @@ export function CreateEventModal({
               <div className="sm:col-span-2">
                 <label className="mb-1 block font-semibold">Event Description</label>
                 <textarea rows={3} placeholder="Describe what attendees should expect, keynote highlights, dress code, or schedule." value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-lg border border-border bg-tonal p-3 outline-none focus:border-brand focus:bg-surface" />
+              </div>
+              <div className="sm:col-span-2">
+                <BannerUpload
+                  orgId={organisation.id}
+                  value={poster}
+                  onChange={(url) => setPoster(url)}
+                />
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block font-semibold">Event Website / Public Link (optional)</label>
@@ -672,7 +670,7 @@ export function CreateEventModal({
                     6. Initial Ticketing Configuration
                   </h3>
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    Add custom ticket categories or pick a suggested label. Use <strong>₦0</strong> for free tickets.
+                    Create custom ticket categories manually. Use <strong>₦0</strong> for free tickets.
                   </p>
                 </div>
               </div>
@@ -683,21 +681,6 @@ export function CreateEventModal({
               >
                 <Plus className="size-3.5" /> Add Ticket Category
               </button>
-            </div>
-
-            {/* Optional Suggestion Chips */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[10.5px] font-medium text-subtle">Quick suggestions:</span>
-              {SUGGESTED_CATEGORIES.map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => setEditingCat(emptyCategory(label))}
-                  className="rounded-full border border-border bg-tonal px-2.5 py-0.5 text-[11px] font-medium text-foreground hover:border-brand hover:bg-lime/20"
-                >
-                  + {label}
-                </button>
-              ))}
             </div>
 
             {/* Category Editor */}
@@ -754,7 +737,7 @@ export function CreateEventModal({
             {/* Configured Categories Summary */}
             {categories.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border py-6 text-center text-muted-foreground">
-                No ticket categories added yet. Click <strong>Add Ticket Category</strong> or choose a suggestion chip above.
+                No ticket categories added yet. Click <strong>Add Ticket Category</strong> to create your first category.
               </div>
             ) : (
               <div className="flex flex-col gap-2">

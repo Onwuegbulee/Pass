@@ -27,6 +27,7 @@ interface SignedSessionPayload {
   pid: string
   oid?: string
   eid?: string
+  sv: number // sessionVersion for immediate server-side revocation
   iat: number
   exp: number
   rm: boolean
@@ -79,6 +80,7 @@ export function createSession(params: {
   principalId: string
   organisationId?: string
   eventId?: string
+  sessionVersion?: number
   rememberMe: boolean
   ip: string
   userAgent: string
@@ -98,6 +100,7 @@ export function createSession(params: {
     pid: params.principalId,
     oid: params.organisationId,
     eid: params.eventId,
+    sv: params.sessionVersion ?? 1,
     iat: now.getTime(),
     exp: expires.getTime(),
     rm: params.rememberMe,
@@ -162,7 +165,8 @@ export async function getActiveAuthFromToken(rawToken: string | undefined): Prom
 
   if (effectiveSession.principalType === 'SUPER_ADMIN') {
     const superAdmin = db.superAdminUsers.find((u) => u.id === effectiveSession.principalId)
-    if (!superAdmin) return null
+    if (!superAdmin || superAdmin.active === false) return null
+    if (signed && (superAdmin.sessionVersion ?? 1) !== (signed.sv ?? 1)) return null
     return { session: effectiveSession, principalType: 'SUPER_ADMIN', superAdmin }
   }
 
@@ -171,6 +175,7 @@ export async function getActiveAuthFromToken(rawToken: string | undefined): Prom
       (a) => a.id === effectiveSession.principalId,
     )
     if (!organisationAccount || organisationAccount.status !== 'Active') return null
+    if (signed && (organisationAccount.sessionVersion ?? 1) !== (signed.sv ?? 1)) return null
     return {
       session: effectiveSession,
       principalType: 'ORGANISATION_ACCOUNT',
@@ -180,6 +185,7 @@ export async function getActiveAuthFromToken(rawToken: string | undefined): Prom
 
   const eventAccount = db.eventAccounts.find((a) => a.id === effectiveSession.principalId)
   if (!eventAccount || eventAccount.status !== 'Active') return null
+  if (signed && (eventAccount.sessionVersion ?? 1) !== (signed.sv ?? 1)) return null
   return { session: effectiveSession, principalType: 'EVENT_ACCOUNT', eventAccount }
 }
 
@@ -218,6 +224,10 @@ export function revokeAllOrganisationSessions(organisationId: string) {
   const db = readDb()
   const now = new Date().toISOString()
   let count = 0
+  const acc = (db.organisationAccounts ?? []).find((a) => a.organisationId === organisationId)
+  if (acc) {
+    acc.sessionVersion = (acc.sessionVersion ?? 1) + 1
+  }
   for (const s of db.sessions) {
     if (s.principalType === 'ORGANISATION_ACCOUNT' && s.organisationId === organisationId && !s.revokedAt) {
       s.revokedAt = now

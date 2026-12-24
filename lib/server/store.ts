@@ -690,8 +690,54 @@ function seedDatabase(): PassCommandDatabase {
   }
 }
 
-function ensureOrganisationsMigrated(db: PassCommandDatabase): boolean {
+function ensureSuperAdminFromEnv(db: PassCommandDatabase): boolean {
+  const envEmail = (process.env.PASS_SUPER_ADMIN_EMAIL ?? '').trim().toLowerCase()
+  const envPassword = process.env.PASS_SUPER_ADMIN_PASSWORD ?? ''
+  if (!envEmail || !envPassword) return false
+
+  if (!Array.isArray(db.superAdminUsers)) db.superAdminUsers = []
+  const existing = db.superAdminUsers.find((u) => u.email.toLowerCase() === envEmail)
+  if (!existing) {
+    db.superAdminUsers.push({
+      id: 'sa-owner-1',
+      username: 'superadmin',
+      email: envEmail,
+      fullName: 'PASS Super Admin',
+      role: 'Platform Owner',
+      permissions: ['SUPER_ADMIN'],
+      mustChangePassword: true,
+      passwordHash: hashPassword(envPassword),
+      sessionVersion: 1,
+      active: true,
+      twoFactorEnabled: false,
+      lastLoginAt: null,
+      createdAt: new Date().toISOString(),
+      loginHistory: [],
+    })
+    return true
+  }
+
   let changed = false
+  if (!Array.isArray(existing.permissions)) {
+    existing.permissions = ['SUPER_ADMIN']
+    changed = true
+  } else if (!existing.permissions.includes('SUPER_ADMIN')) {
+    existing.permissions.push('SUPER_ADMIN')
+    changed = true
+  }
+  if (existing.sessionVersion === undefined) {
+    existing.sessionVersion = 1
+    changed = true
+  }
+  if (existing.active === undefined) {
+    existing.active = true
+    changed = true
+  }
+  return changed
+}
+
+function ensureOrganisationsMigrated(db: PassCommandDatabase): boolean {
+  let changed = ensureSuperAdminFromEnv(db)
   if (!Array.isArray(db.organisations)) {
     db.organisations = []
     changed = true

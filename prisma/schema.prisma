@@ -16,6 +16,8 @@ model SuperAdminUser {
   permissions        String[]  @default(["SUPER_ADMIN"])
   mustChangePassword Boolean   @default(true)
   passwordHash       String
+  sessionVersion     Int       @default(1)
+  active             Boolean   @default(true)
   twoFactorEnabled   Boolean   @default(false)
   lastLoginAt        DateTime?
   createdAt          DateTime  @default(now())
@@ -65,6 +67,7 @@ model OrganisationAccount {
   username            String       @unique
   status              String       @default("Active") // Active | Suspended | Disabled
   passwordHash        String?
+  sessionVersion      Int          @default(1)
   failedLoginAttempts Int          @default(0)
   lastLoginAt         DateTime?
   createdAt           DateTime     @default(now())
@@ -178,6 +181,7 @@ model EventAccount {
   designatedContactPhone String    @default("")
   status                 String    @default("Invitation Pending")
   passwordHash           String?
+  sessionVersion         Int       @default(1)
   failedLoginAttempts    Int       @default(0)
   lastLoginAt            DateTime?
   activatedAt            DateTime?

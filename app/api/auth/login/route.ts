@@ -72,6 +72,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Invalid credentials. Please check and try again.' }, { status: 401 })
       }
 
+      if (admin.active === false) {
+        return NextResponse.json(
+          { error: 'This Super Admin account has been deactivated.' },
+          { status: 403 },
+        )
+      }
+
       admin.lastLoginAt = nowIso
       admin.loginHistory.unshift({ at: nowIso, ip, userAgent, outcome: 'Success' })
       admin.loginHistory = admin.loginHistory.slice(0, 20)
@@ -89,6 +96,7 @@ export async function POST(req: NextRequest) {
       const { rawToken, maxAgeSeconds } = createSession({
         principalType: 'SUPER_ADMIN',
         principalId: admin.id,
+        sessionVersion: admin.sessionVersion ?? 1,
         rememberMe,
         ip,
         userAgent,
@@ -174,6 +182,7 @@ export async function POST(req: NextRequest) {
         principalType: 'ORGANISATION_ACCOUNT',
         principalId: orgAccount.id,
         organisationId: orgAccount.organisationId,
+        sessionVersion: orgAccount.sessionVersion ?? 1,
         rememberMe,
         ip,
         userAgent,
@@ -272,6 +281,7 @@ export async function POST(req: NextRequest) {
       principalType: 'EVENT_ACCOUNT',
       principalId: account.id,
       eventId: account.eventId,
+      sessionVersion: account.sessionVersion ?? 1,
       rememberMe,
       ip,
       userAgent,
